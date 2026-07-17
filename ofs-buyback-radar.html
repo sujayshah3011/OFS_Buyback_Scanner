@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OFS & Buyback Radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0F1B2A;
+    --bg-elevated:#132234;
+    --paper:#182B41;
+    --paper-hover:#1C324B;
+    --ink:#EDEFEA;
+    --ink-dim:#93A6BC;
+    --ink-faint:#5E7189;
+    --rule:#28405C;
+    --gain:#3ECF8E;
+    --gain-dim:#1E4A3A;
+    --risk:#FF6B57;
+    --risk-dim:#4A2620;
+    --gold:#D4A94C;
+    --gold-dim:#4A3B1E;
+    --mono:'IBM Plex Mono',monospace;
+    --display:'Space Grotesk',sans-serif;
+    --body:'Inter',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--body);
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--gold-dim);color:var(--gold);}
+
+  /* ---- Ticker ---- */
+  .ticker-wrap{
+    background:var(--bg-elevated);
+    border-bottom:1px solid var(--rule);
+    overflow:hidden;
+    white-space:nowrap;
+    padding:9px 0;
+  }
+  .ticker-track{
+    display:inline-block;
+    white-space:nowrap;
+    animation:scroll 32s linear infinite;
+    font-family:var(--mono);
+    font-size:12.5px;
+    letter-spacing:0.02em;
+  }
+  .ticker-wrap:hover .ticker-track{animation-play-state:paused;}
+  @keyframes scroll{
+    0%{transform:translateX(0);}
+    100%{transform:translateX(-50%);}
+  }
+  .tick{padding:0 22px;color:var(--ink-dim);}
+  .tick b{color:var(--ink);font-weight:600;}
+  .tick .up{color:var(--gain);}
+  .tick .down{color:var(--risk);}
+  .tick .dot{color:var(--ink-faint);padding:0 14px;}
+  /* ---- Header ---- */
+  header{
+    padding:36px 28px 22px;
+    max-width:1080px;
+    margin:0 auto;
+  }
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin-bottom:8px;
+  }
+  h1{
+    font-family:var(--display);
+    font-size:32px;
+    font-weight:600;
+    margin:0 0 6px;
+    letter-spacing:-0.01em;
+  }
+  .sub{
+    color:var(--ink-dim);
+    font-size:14.5px;
+    max-width:640px;
+    line-height:1.55;
+  }
+
+  /* ---- Notice banner ---- */
+  .notice{
+    max-width:1080px;
+    margin:0 auto 8px;
+    padding:0 28px;
+  }
+  .notice-box{
+    background:var(--paper);
+    border:1px solid var(--rule);
+    border-left:3px solid var(--gold);
+    border-radius:6px;
+    padding:13px 16px;
+    font-size:13px;
+    color:var(--ink-dim);
+    line-height:1.6;
+    display:flex;
+    justify-content:space-between;
+    gap:14px;
+    align-items:flex-start;
+  }
+  .notice-box b{color:var(--gold);font-weight:600;}
+  .notice-close{
+    background:none;border:none;color:var(--ink-faint);cursor:pointer;
+    font-size:16px;line-height:1;padding:2px 4px;flex-shrink:0;
+  }
+  .notice-close:hover{color:var(--ink);}
+
+  /* ---- Tabs ---- */
+  .tabs{
+    max-width:1080px;
+    margin:22px auto 0;
+    padding:0 28px;
+    display:flex;
+    gap:4px;
+    border-bottom:1px solid var(--rule);
+  }
+  .tab-btn{
+    background:none;
+    border:none;
+    color:var(--ink-faint);
+    font-family:var(--display);
+    font-size:14.5px;
+    font-weight:600;
+    padding:11px 16px;
+    cursor:pointer;
+    position:relative;
+    top:1px;
+  }
+  .tab-btn.active{color:var(--ink);border-bottom:2px solid var(--gold);}
+  .tab-btn:hover:not(.active){color:var(--ink-dim);}
+
+  main{max-width:1080px;margin:0 auto;padding:26px 28px 80px;}
+  .panel{display:none;}
+  .panel.active{display:block;}
+
+  /* ---- Action row ---- */
+  .action-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px;flex-wrap:wrap;}
+  .count-label{font-family:var(--mono);font-size:12px;color:var(--ink-faint);letter-spacing:0.04em;}
+  .btn{
+    font-family:var(--body);
+    font-weight:600;
+    font-size:13.5px;
+    padding:9px 16px;
+    border-radius:6px;
+    border:1px solid var(--rule);
+    background:var(--paper);
+    color:var(--ink);
+    cursor:pointer;
+  }
+  .btn:hover{background:var(--paper-hover);}
+  .btn.primary{background:var(--gold);border-color:var(--gold);color:#1A1406;}
+  .btn.primary:hover{filter:brightness(1.08);}
+  .btn.ghost{background:none;border-color:transparent;color:var(--ink-dim);}
+  .btn.ghost:hover{color:var(--ink);}
+  .btn.small{padding:6px 11px;font-size:12px;}
+  .btn.danger-ghost{background:none;border-color:transparent;color:var(--ink-faint);}
+  .btn.danger-ghost:hover{color:var(--risk);}
+
+  /* ---- Empty state ---- */
+  .empty{
+    border:1px dashed var(--rule);
+    border-radius:10px;
+    padding:44px 20px;
+    text-align:center;
+    color:var(--ink-faint);
+  }
+  .empty b{display:block;color:var(--ink-dim);font-family:var(--display);font-size:16px;margin-bottom:6px;font-weight:600;}
+  /* ---- Card ---- */
+  .card{
+    background:var(--paper);
+    border:1px solid var(--rule);
+    border-radius:10px;
+    margin-bottom:14px;
+    overflow:hidden;
+  }
+  .card-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    padding:16px 18px 12px;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .card-title{font-family:var(--display);font-size:17px;font-weight:600;}
+  .card-sub{font-family:var(--mono);font-size:11.5px;color:var(--ink-faint);margin-top:3px;letter-spacing:0.03em;}
+  .badge{
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    padding:4px 9px;
+    border-radius:99px;
+    font-weight:500;
+  }
+  .badge.gain{background:var(--gain-dim);color:var(--gain);}
+  .badge.risk{background:var(--risk-dim);color:var(--risk);}
+  .badge.gold{background:var(--gold-dim);color:var(--gold);}
+  .badge.neutral{background:var(--bg-elevated);color:var(--ink-faint);}
+
+  .card-body{padding:0 18px 18px;}
+  .stat-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+    gap:14px;
+    padding:14px 0;
+    border-top:1px solid var(--rule);
+    border-bottom:1px solid var(--rule);
+    margin:4px 0 14px;
+  }
+  .stat-label{font-size:10.5px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:5px;}
+  .stat-val{font-family:var(--mono);font-size:16.5px;font-weight:600;color:var(--ink);}
+  .stat-val.accent{color:var(--gold);}
+  .stat-val.gain{color:var(--gain);}
+  .stat-val.risk{color:var(--risk);}
+
+  .slider-row{display:flex;align-items:center;gap:12px;margin:6px 0 4px;}
+  .slider-row label{font-size:12.5px;color:var(--ink-dim);white-space:nowrap;min-width:150px;}
+  input[type=range]{flex:1;accent-color:var(--gold);}
+  .slider-val{font-family:var(--mono);font-size:13px;color:var(--gold);min-width:38px;text-align:right;}
+  .formula-note{font-size:11.5px;color:var(--ink-faint);margin-top:8px;line-height:1.55;font-family:var(--mono);}
+  .card-actions{display:flex;gap:6px;margin-top:14px;}
+  .live-status{font-family:var(--mono);font-size:11px;color:var(--ink-faint);margin-top:8px;line-height:1.5;}
+  .live-status.err{color:var(--risk);}
+  .live-status.ok{color:var(--gain);}
+  
+  /* ---- Expired entries ---- */
+  .expired-card{opacity:0.6;}
+  .expired-card .card-title{color:var(--ink-faint);}
+  .expired-notice{
+    background:var(--bg-elevated);
+    border:1px solid var(--rule);
+    border-radius:4px;
+    padding:8px 12px;
+    margin:8px 0;
+    font-size:11px;
+    color:var(--ink-faint);
+    text-align:center;
+    font-family:var(--mono);
+  }
+
+  /* ---- Form modal ---- */
+  .overlay{
+    display:none;
+    position:fixed;inset:0;
+    background:rgba(6,11,18,0.72);
+    z-index:50;
+    align-items:flex-start;
+    justify-content:center;
+    padding:40px 16px;
+    overflow-y:auto;
+  }
+  .overlay.active{display:flex;}
+  .form-box{
+    background:var(--bg-elevated);
+    border:1px solid var(--rule);
+    border-radius:12px;
+    width:100%;
+    max-width:520px;
+    padding:24px;
+  }
+  .form-box h2{font-family:var(--display);font-size:19px;margin:0 0 4px;font-weight:600;}
+  .form-box .form-hint{font-size:12.5px;color:var(--ink-faint);margin-bottom:16px;}
+  .field{margin-bottom:13px;}
+  .field label{display:block;font-size:12px;color:var(--ink-dim);margin-bottom:5px;font-weight:500;}
+  .field input,.field select,.field textarea{
+    width:100%;
+    background:var(--paper);
+    border:1px solid var(--rule);
+    border-radius:6px;
+    color:var(--ink);
+    padding:9px 11px;
+    font-size:13.5px;
+    font-family:var(--body);
+  }
+  .field input:focus,.field select:focus,.field textarea:focus{outline:1px solid var(--gold);border-color:var(--gold);}
+  .field textarea{font-family:var(--mono);font-size:12px;resize:vertical;min-height:64px;}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .form-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
+  .paste-row{display:flex;gap:8px;align-items:flex-start;margin-bottom:16px;padding-bottom:16px;border-bottom:1px dashed var(--rule);}
+  .paste-row .field{flex:1;margin-bottom:0;}
+
+  footer{
+    max-width:1080px;margin:0 auto;padding:0 28px 50px;
+    color:var(--ink-faint);font-size:11.5px;line-height:1.7;
+  }
+
+  @media(max-width:600px){
+    .field-row{grid-template-columns:1fr;}
+    h1{font-size:26px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="ticker-wrap" id="tickerWrap">
+  <div class="ticker-track" id="tickerTrack">
+    <span class="tick">Loading tracked entries…</span>
+  </div>
+</div>
+
+<header>
+  <div class="eyebrow">Retail &amp; HNI Corporate Actions</div>
+  <h1>OFS &amp; Buyback Radar</h1>
+  <div class="sub">Track upcoming Offers for Sale and Buybacks, estimate your retail cutoff chances, and work out buyback entitlement — all stored privately in this browser.</div>
+</header>
+
+<div class="notice" id="noticeWrap">
+  <div class="notice-box">
+    <div><b>On live data:</b> NSE's OFS and corporate-action feeds require session cookies from their own site and don't allow cross-origin requests, so a "Try live fetch" button will usually show you the real block reason rather than data. Enter details manually from the exchange circular / your broker app, or paste the announcement text and hit Parse to auto-fill what it can find.</div>
+    <button class="notice-close" onclick="document.getElementById('noticeWrap').style.display='none'">✕</button>
+  </div>
+</div>
+
+<div class="notice" id="monthly-info-banner" style="display:none;">
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="ofs" onclick="switchTab('ofs')">Offer for Sale</button>
+  <button class="tab-btn" data-tab="buyback" onclick="switchTab('buyback')">Buyback</button>
+</div>
+
+<main>
+  <!-- OFS PANEL -->
+  <section class="panel active" id="panel-ofs">
+    <div class="action-row">
+      <span class="count-label" id="ofsCount">0 tracked</span>
+      <div>
+        <button class="btn ghost small" onclick="toggleExpiredOfs()" id="ofsToggleBtn">Hide Expired</button>
+        <button class="btn primary" onclick="openOfsForm()">+ Add OFS</button>
+      </div>
+    </div>
+    <div id="ofsList"></div>
+  </section>
+
+  <!-- BUYBACK PANEL -->
+  <section class="panel" id="panel-buyback">
+    <div class="action-row">
+      <span class="count-label" id="bbCount">0 tracked</span>
+      <div>
+        <button class="btn ghost small" onclick="toggleExpiredBb()" id="bbToggleBtn">Hide Expired</button>
+        <button class="btn primary" onclick="openBbForm()">+ Add Buyback</button>
+      </div>
+    </div>
+    <div id="bbList"></div>
+  </section>
+</main>
+
+<footer>
+  Cutoff and entitlement figures are estimates based on the formulas shown on each card — not exchange-published data. Verify final price, ratio and dates against the official NSE/BSE circular before bidding or tendering.
+</footer>
+<!-- OFS FORM -->
+<div class="overlay" id="ofsOverlay">
+  <div class="form-box">
+    <h2 id="ofsFormTitle">Add OFS</h2>
+    <div class="form-hint">Fields marked with a floor price and CMP drive the cutoff estimate below.</div>
+
+    <div class="paste-row">
+      <div class="field">
+        <label>Paste announcement text (optional)</label>
+        <textarea id="ofsPaste" placeholder="Paste the exchange circular or news text here — Parse will try to pull out floor price, discount % and dates."></textarea>
+      </div>
+      <button class="btn small" style="margin-top:20px" onclick="parseOfsPaste()">Parse</button>
+    </div>
+
+    <div class="field"><label>Company / Symbol</label><input id="ofsCompany" placeholder="e.g. HUDCO"></div>
+    <div class="field-row">
+      <div class="field"><label>Floor price (₹)</label><input id="ofsFloor" type="number" step="0.05"></div>
+      <div class="field"><label>Current market price (₹)</label><input id="ofsCmp" type="number" step="0.05"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Retail discount (%)</label><input id="ofsDiscount" type="number" step="0.5" value="0"></div>
+      <div class="field"><label>Retail quota reserved (%)</label><input id="ofsQuota" type="number" step="1" value="20"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Bidding date</label><input id="ofsDate" type="date"></div>
+      <div class="field"><label>NSE symbol (for live fetch attempt)</label><input id="ofsSymbol" placeholder="e.g. HUDCO"></div>
+    </div>
+
+    <div class="form-footer">
+      <button class="btn ghost" onclick="closeOfsForm()">Cancel</button>
+      <button class="btn primary" onclick="saveOfs()">Save entry</button>
+    </div>
+  </div>
+</div>
+
+<!-- BUYBACK FORM -->
+<div class="overlay" id="bbOverlay">
+  <div class="form-box">
+    <h2 id="bbFormTitle">Add Buyback</h2>
+    <div class="form-hint">Entitlement ratio is usually published closer to the record date — leave blank until known.</div>
+
+    <div class="paste-row">
+      <div class="field">
+        <label>Paste announcement text (optional)</label>
+        <textarea id="bbPaste" placeholder="Paste the buyback announcement — Parse will try to pull out buyback price, ratio and record date."></textarea>
+      </div>
+      <button class="btn small" style="margin-top:20px" onclick="parseBbPaste()">Parse</button>
+    </div>
+    <div class="field"><label>Company / Symbol</label><input id="bbCompany" placeholder="e.g. TCS"></div>
+    <div class="field-row">
+      <div class="field"><label>Buyback price (₹)</label><input id="bbPrice" type="number" step="0.05"></div>
+      <div class="field"><label>Current market price (₹)</label><input id="bbCmp" type="number" step="0.05"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Method</label>
+        <select id="bbMethod"><option>Tender Offer</option><option>Open Market</option></select>
+      </div>
+      <div class="field"><label>Record date</label><input id="bbRecordDate" type="date"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Entitlement ratio — accepted</label><input id="bbRatioX" type="number" step="1" placeholder="e.g. 1"></div>
+      <div class="field"><label>for every N shares held</label><input id="bbRatioY" type="number" step="1" placeholder="e.g. 6"></div>
+    </div>
+    <div class="field"><label>Your holding (shares)</label><input id="bbHolding" type="number" step="1"></div>
+
+    <div class="form-footer">
+      <button class="btn ghost" onclick="closeBbForm()">Cancel</button>
+      <button class="btn primary" onclick="saveBb()">Save entry</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let ofsEntries = [];
+let bbEntries = [];
+let editingOfsId = null;
+let editingBbId = null;
+let showExpiredOfs = true;
+let showExpiredBb = true;
+
+function toggleExpiredOfs() {
+  showExpiredOfs = !showExpiredOfs;
+  document.getElementById('ofsToggleBtn').textContent = showExpiredOfs ? 'Hide Expired' : 'Show Expired';
+  renderOfs();
+}
+
+function toggleExpiredBb() {
+  showExpiredBb = !showExpiredBb;
+  document.getElementById('bbToggleBtn').textContent = showExpiredBb ? 'Hide Expired' : 'Show Expired';
+  renderBb();
+}
+
+function isExpired(dateStr) {
+  if (!dateStr) return false;
+  try {
+    const today = new Date();
+    // Handle DD-MM-YYYY format
+    if (dateStr.match(/\d{2}-\d{2}-\d{4}/)) {
+      const [day, month, year] = dateStr.split('-');
+      const date = new Date(year, month - 1, day);
+      return date < today;
+    }
+    // Handle "July DD" format
+    if (dateStr.includes('July')) {
+      const dayMatch = dateStr.match(/(\d+)/);
+      if (dayMatch) {
+        const date = new Date(2026, 6, parseInt(dayMatch[1])); // July is month 6
+        return date < today;
+      }
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function loadAll(){
+  try{
+    const r = await window.storage.get('ofs-entries');
+    ofsEntries = r ? JSON.parse(r.value) : [];
+  }catch(e){ ofsEntries = []; }
+  try{
+    const r = await window.storage.get('buyback-entries');
+    bbEntries = r ? JSON.parse(r.value) : [];
+  }catch(e){ bbEntries = []; }
+  renderOfs();
+  renderBb();
+  renderTicker();
+}
+async function persistOfs(){
+  try{ await window.storage.set('ofs-entries', JSON.stringify(ofsEntries)); }catch(e){ console.error('save failed', e); }
+}
+async function persistBb(){
+  try{ await window.storage.set('buyback-entries', JSON.stringify(bbEntries)); }catch(e){ console.error('save failed', e); }
+}
+
+function switchTab(tab){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  document.getElementById('panel-ofs').classList.toggle('active', tab==='ofs');
+  document.getElementById('panel-buyback').classList.toggle('active', tab==='buyback');
+}
+
+/* ---------- OFS ---------- */
+function openOfsForm(id){
+  editingOfsId = id || null;
+  document.getElementById('ofsFormTitle').textContent = id ? 'Edit OFS' : 'Add OFS';
+  const e = id ? ofsEntries.find(x=>x.id===id) : null;
+  document.getElementById('ofsPaste').value = '';
+  document.getElementById('ofsCompany').value = e ? e.company : '';
+  document.getElementById('ofsFloor').value = e ? e.floor : '';
+  document.getElementById('ofsCmp').value = e ? e.cmp : '';
+  document.getElementById('ofsDiscount').value = e ? e.discount : 0;
+  document.getElementById('ofsQuota').value = e ? e.quota : 20;
+  document.getElementById('ofsDate').value = e ? e.date : '';
+  document.getElementById('ofsSymbol').value = e ? e.symbol : '';
+  document.getElementById('ofsOverlay').classList.add('active');
+}
+function closeOfsForm(){ document.getElementById('ofsOverlay').classList.remove('active'); }
+
+function parseOfsPaste(){
+  const t = document.getElementById('ofsPaste').value;
+  if(!t.trim()) return;
+  const floorMatch = t.match(/floor\s*price[^\d₹]{0,10}[₹]?\s*([\d,]+\.?\d*)/i);
+  const discMatch = t.match(/discount[^\d]{0,15}([\d.]+)\s*%/i);
+  const dateMatch = t.match(/(\d{1,2}[\s\-\/](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-\/]\d{2,4})/i);
+  const nameMatch = t.match(/^([A-Z][A-Za-z0-9&.\-\s]{2,40}?)(?:\s+OFS|\s+Offer for Sale|\s*[:\-])/);
+  if(floorMatch) document.getElementById('ofsFloor').value = floorMatch[1].replace(/,/g,'');
+  if(discMatch) document.getElementById('ofsDiscount').value = discMatch[1];
+  if(nameMatch && !document.getElementById('ofsCompany').value) document.getElementById('ofsCompany').value = nameMatch[1].trim();
+  if(dateMatch){
+    const d = new Date(dateMatch[1]);
+    if(!isNaN(d)) document.getElementById('ofsDate').value = d.toISOString().slice(0,10);
+  }
+  if(!floorMatch && !discMatch) alert('Could not confidently detect floor price or discount in that text — please fill the fields manually.');
+}
+async function saveOfs(){
+  const company = document.getElementById('ofsCompany').value.trim();
+  const floor = parseFloat(document.getElementById('ofsFloor').value);
+  if(!company || isNaN(floor)){ alert('Company and floor price are required.'); return; }
+  const entry = {
+    id: editingOfsId || ('ofs_'+Date.now()),
+    company,
+    floor,
+    cmp: parseFloat(document.getElementById('ofsCmp').value) || floor,
+    discount: parseFloat(document.getElementById('ofsDiscount').value) || 0,
+    quota: parseFloat(document.getElementById('ofsQuota').value) || 20,
+    date: document.getElementById('ofsDate').value,
+    symbol: document.getElementById('ofsSymbol').value.trim(),
+    subMultiple: editingOfsId ? (ofsEntries.find(x=>x.id===editingOfsId).subMultiple || 2) : 2
+  };
+  if(editingOfsId){
+    ofsEntries = ofsEntries.map(x=>x.id===editingOfsId?entry:x);
+  } else {
+    ofsEntries.push(entry);
+  }
+  await persistOfs();
+  closeOfsForm();
+  renderOfs();
+  renderTicker();
+}
+
+function deleteOfs(id){
+  if(!confirm('Remove this OFS entry?')) return;
+  ofsEntries = ofsEntries.filter(x=>x.id!==id);
+  persistOfs();
+  renderOfs();
+  renderTicker();
+}
+
+function calcOfsCutoff(e){
+  const s = Math.max(1, e.subMultiple || 2);
+  const rawCutoff = e.floor + (e.cmp - e.floor) * (1 - 1/s);
+  const clamped = Math.min(Math.max(rawCutoff, e.floor), Math.max(e.cmp, e.floor));
+  const yourPrice = Math.max(e.floor, clamped * (1 - e.discount/100));
+  const headroom = e.cmp - yourPrice;
+  const headroomPct = e.cmp ? (headroom/e.cmp*100) : 0;
+  return { rawCutoff: clamped, yourPrice, headroom, headroomPct };
+}
+function renderOfs(){
+  const filteredEntries = showExpiredOfs ? ofsEntries : ofsEntries.filter(e => !isExpired(e.endDate));
+  const activeCount = ofsEntries.filter(e => !isExpired(e.endDate)).length;
+  const totalCount = ofsEntries.length;
+  
+  document.getElementById('ofsCount').textContent = 
+    showExpiredOfs ? `${totalCount} tracked (${activeCount} active)` : `${activeCount} active`;
+    
+  const list = document.getElementById('ofsList');
+  if(filteredEntries.length===0){
+    const message = showExpiredOfs ? 
+      '<div class="empty"><b>No OFS tracked yet</b>Add one to estimate your retail cutoff and pricing edge.</div>' :
+      '<div class="empty"><b>No active OFS found</b>All current entries have expired. Click "Show Expired" to see historical data.</div>';
+    list.innerHTML = message;
+    return;
+  }
+  list.innerHTML = filteredEntries.map(e=>{
+    const c = calcOfsCutoff(e);
+    const expired = isExpired(e.endDate || e.date);
+    const badgeClass = expired ? 'neutral' : 
+      c.headroomPct > 3 ? 'gain' : c.headroomPct < 0 ? 'risk' : 'gold';
+    const badgeText = expired ? 'Expired' :
+      c.headroomPct > 3 ? 'Favourable' : c.headroomPct < 0 ? 'Above CMP' : 'Tight';
+    
+    const dateDisplay = e.dateRange || e.date || 'Date TBA';
+    
+    return `
+    <div class="card ${expired ? 'expired-card' : ''}">
+      <div class="card-head">
+        <div>
+          <div class="card-title">${escapeHtml(e.company)}</div>
+          <div class="card-sub">${dateDisplay} · Floor ₹${fmt(e.floor)} · Discount ${e.discount}% · Retail quota ${e.quota}%</div>
+        </div>
+        <span class="badge ${badgeClass}">${badgeText}</span>
+      </div>
+      <div class="card-body">
+        <div class="stat-grid">
+          <div><div class="stat-label">CMP</div><div class="stat-val">₹${fmt(e.cmp)}</div></div>
+          <div><div class="stat-label">Est. clearing price</div><div class="stat-val accent">₹${fmt(c.rawCutoff)}</div></div>
+          <div><div class="stat-label">Your est. price</div><div class="stat-val gain">₹${fmt(c.yourPrice)}</div></div>
+          <div><div class="stat-label">Headroom vs CMP</div><div class="stat-val ${c.headroomPct<0?'risk':'gain'}">${c.headroomPct>=0?'+':''}${c.headroomPct.toFixed(1)}%</div></div>
+        </div>
+        ${expired ? '<div class="expired-notice">This opportunity has expired</div>' : `
+        <div class="slider-row">
+          <label>Assumed oversubscription: ${e.subMultiple}×</label>
+          <input type="range" min="1" max="6" step="0.5" value="${e.subMultiple}" oninput="updateSub('${e.id}', this.value)">
+        </div>`}
+        <div class="formula-note">clearing ≈ floor + (CMP − floor) × (1 − 1/mult), your price = clearing × (1 − discount%), floored at ₹${fmt(e.floor)}. 1× = just filled at floor, 6× = heavily oversubscribed, trending toward CMP. This is a modelling assumption, not exchange data — adjust it to match how the retail book is actually filling on the day.</div>
+        <div class="card-actions">
+          <button class="btn small" onclick="openOfsForm('${e.id}')">Edit</button>
+          <button class="btn small" onclick="tryLiveFetchOfs('${e.id}')">Try live fetch</button>
+          <button class="btn small danger-ghost" onclick="deleteOfs('${e.id}')">Remove</button>
+        </div>
+        <div class="live-status" id="live-ofs-${e.id}"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function updateSub(id, val){
+  const e = ofsEntries.find(x=>x.id===id);
+  e.subMultiple = parseFloat(val);
+  persistOfs();
+  renderOfs();
+}
+
+async function tryLiveFetchOfs(id){
+  const e = ofsEntries.find(x=>x.id===id);
+  const statusEl = document.getElementById('live-ofs-'+id);
+  statusEl.className = 'live-status';
+  statusEl.textContent = 'Attempting live fetch from NSE for ' + (e.symbol||e.company) + '…';
+  try{
+    const res = await fetch('https://www.nseindia.com/api/corporate-actions?index=equities&symbol=' + encodeURIComponent(e.symbol||e.company), {mode:'cors'});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    statusEl.className = 'live-status ok';
+    statusEl.textContent = 'Fetched ' + (Array.isArray(data)?data.length:0) + ' corporate action records — review and update the entry manually if relevant.';
+  }catch(err){
+    statusEl.className = 'live-status err';
+    statusEl.textContent = 'Blocked, as expected: ' + err.message + ' — NSE requires an authenticated same-origin session for this data. Use the exchange circular or your broker app and update this entry manually.';
+  }
+}
+
+/* ---------- Buyback ---------- */
+function openBbForm(id){
+  editingBbId = id || null;
+  document.getElementById('bbFormTitle').textContent = id ? 'Edit Buyback' : 'Add Buyback';
+  const e = id ? bbEntries.find(x=>x.id===id) : null;
+  document.getElementById('bbPaste').value = '';
+  document.getElementById('bbCompany').value = e ? e.company : '';
+  document.getElementById('bbPrice').value = e ? e.price : '';
+  document.getElementById('bbCmp').value = e ? e.cmp : '';
+  document.getElementById('bbMethod').value = e ? e.method : 'Tender Offer';
+  document.getElementById('bbRecordDate').value = e ? e.recordDate : '';
+  document.getElementById('bbRatioX').value = e ? e.ratioX : '';
+  document.getElementById('bbRatioY').value = e ? e.ratioY : '';
+  document.getElementById('bbHolding').value = e ? e.holding : '';
+  document.getElementById('bbOverlay').classList.add('active');
+}
+function closeBbForm(){ document.getElementById('bbOverlay').classList.remove('active'); }
+function parseBbPaste(){
+  const t = document.getElementById('bbPaste').value;
+  if(!t.trim()) return;
+  const priceMatch = t.match(/buyback\s*price[^\d₹]{0,10}[₹]?\s*([\d,]+\.?\d*)/i);
+  const ratioMatch = t.match(/(\d+)\s*(?:share)?s?\s*(?:for every|:)\s*(\d+)\s*shares?/i);
+  const dateMatch = t.match(/record\s*date[^\d]{0,10}(\d{1,2}[\s\-\/](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-\/]\d{2,4})/i);
+  const nameMatch = t.match(/^([A-Z][A-Za-z0-9&.\-\s]{2,40}?)(?:\s+Buyback|\s*[:\-])/);
+  if(priceMatch) document.getElementById('bbPrice').value = priceMatch[1].replace(/,/g,'');
+  if(ratioMatch){ document.getElementById('bbRatioX').value = ratioMatch[1]; document.getElementById('bbRatioY').value = ratioMatch[2]; }
+  if(nameMatch && !document.getElementById('bbCompany').value) document.getElementById('bbCompany').value = nameMatch[1].trim();
+  if(dateMatch){
+    const d = new Date(dateMatch[1]);
+    if(!isNaN(d)) document.getElementById('bbRecordDate').value = d.toISOString().slice(0,10);
+  }
+  if(!priceMatch && !ratioMatch) alert('Could not confidently detect buyback price or ratio in that text — please fill the fields manually.');
+}
+
+async function saveBb(){
+  const company = document.getElementById('bbCompany').value.trim();
+  const price = parseFloat(document.getElementById('bbPrice').value);
+  if(!company || isNaN(price)){ alert('Company and buyback price are required.'); return; }
+  const entry = {
+    id: editingBbId || ('bb_'+Date.now()),
+    company,
+    price,
+    cmp: parseFloat(document.getElementById('bbCmp').value) || price,
+    method: document.getElementById('bbMethod').value,
+    recordDate: document.getElementById('bbRecordDate').value,
+    ratioX: parseFloat(document.getElementById('bbRatioX').value) || null,
+    ratioY: parseFloat(document.getElementById('bbRatioY').value) || null,
+    holding: parseFloat(document.getElementById('bbHolding').value) || 0
+  };
+  if(editingBbId){
+    bbEntries = bbEntries.map(x=>x.id===editingBbId?entry:x);
+  } else {
+    bbEntries.push(entry);
+  }
+  await persistBb();
+  closeBbForm();
+  renderBb();
+  renderTicker();
+}
+
+function deleteBb(id){
+  if(!confirm('Remove this Buyback entry?')) return;
+  bbEntries = bbEntries.filter(x=>x.id!==id);
+  persistBb();
+  renderBb();
+  renderTicker();
+}
+function renderBb(){
+  const filteredEntries = showExpiredBb ? bbEntries : bbEntries.filter(e => !isExpired(e.endDate));
+  const activeCount = bbEntries.filter(e => !isExpired(e.endDate)).length;
+  const totalCount = bbEntries.length;
+  
+  document.getElementById('bbCount').textContent = 
+    showExpiredBb ? `${totalCount} tracked (${activeCount} active)` : `${activeCount} active`;
+    
+  const list = document.getElementById('bbList');
+  if(filteredEntries.length===0){
+    const message = showExpiredBb ?
+      '<div class="empty"><b>No buybacks tracked yet</b>Add one to work out your entitlement once the ratio is announced.</div>' :
+      '<div class="empty"><b>No active buybacks found</b>All current entries have expired. Click "Show Expired" to see historical data.</div>';
+    list.innerHTML = message;
+    return;
+  }
+  list.innerHTML = filteredEntries.map(e=>{
+    const premiumPct = e.cmp ? ((e.price - e.cmp)/e.cmp*100) : 0;
+    const hasRatio = e.ratioX && e.ratioY;
+    const entitlement = hasRatio ? Math.floor(e.holding * e.ratioX / e.ratioY) : null;
+    const proceeds = entitlement !== null ? entitlement * e.price : null;
+    const expired = isExpired(e.endDate);
+    const badgeClass = expired ? 'neutral' :
+      premiumPct > 15 ? 'gain' : premiumPct < 0 ? 'risk' : 'gold';
+    const badgeText = expired ? 'Expired' :
+      premiumPct > 15 ? 'Strong premium' : premiumPct < 0 ? 'Below CMP' : 'Modest premium';
+    
+    const dateDisplay = e.dateRange || (e.recordDate ? 'Record date '+e.recordDate : 'Record date TBA');
+    
+    return `
+    <div class="card ${expired ? 'expired-card' : ''}">
+      <div class="card-head">
+        <div>
+          <div class="card-title">${escapeHtml(e.company)}</div>
+          <div class="card-sub">${e.method} · ${dateDisplay}${hasRatio ? ' · Ratio '+e.ratioX+':'+e.ratioY : ' · Ratio not yet announced'}</div>
+        </div>
+        <span class="badge ${badgeClass}">${badgeText}</span>
+      </div>
+      <div class="card-body">
+        ${expired ? '<div class="expired-notice">This opportunity has expired</div>' : ''}
+        <div class="stat-grid">
+          <div><div class="stat-label">Buyback price</div><div class="stat-val accent">₹${fmt(e.price)}</div></div>
+          <div><div class="stat-label">CMP</div><div class="stat-val">₹${fmt(e.cmp)}</div></div>
+          <div><div class="stat-label">Premium to CMP</div><div class="stat-val ${premiumPct<0?'risk':'gain'}">${premiumPct>=0?'+':''}${premiumPct.toFixed(1)}%</div></div>
+          <div><div class="stat-label">Your holding</div><div class="stat-val">${e.holding||0} sh</div></div>
+        </div>
+        ${hasRatio ? `
+        <div class="stat-grid" style="border-top:none;">
+          <div><div class="stat-label">Est. shares accepted</div><div class="stat-val gain">${entitlement} sh</div></div>
+          <div><div class="stat-label">Est. proceeds</div><div class="stat-val gain">₹${fmt(proceeds)}</div></div>
+        </div>
+        <div class="formula-note">entitlement = holding × (${e.ratioX}/${e.ratioY}), rounded down. You can usually tender extra shares beyond entitlement — those get accepted pro-rata only from the unsubscribed reserved quota, so treat any acceptance above this figure as upside, not a guarantee.</div>
+        ` : `<div class="formula-note">Entitlement ratio not entered yet — small-shareholder ratio is typically published a few days before the record date in the letter of offer. Edit this entry once it's out to see your estimated accepted shares.</div>`}
+        <div class="card-actions">
+          <button class="btn small" onclick="openBbForm('${e.id}')">Edit</button>
+          <button class="btn small" onclick="tryLiveFetchBb('${e.id}')">Try live fetch</button>
+          <button class="btn small danger-ghost" onclick="deleteBb('${e.id}')">Remove</button>
+        </div>
+        <div class="live-status" id="live-bb-${e.id}"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+async function tryLiveFetchBb(id){
+  const e = bbEntries.find(x=>x.id===id);
+  const statusEl = document.getElementById('live-bb-'+id);
+  statusEl.className = 'live-status';
+  statusEl.textContent = 'Attempting live fetch from NSE for ' + e.company + '…';
+  try{
+    const res = await fetch('https://www.nseindia.com/api/corporate-actions?index=equities&symbol=' + encodeURIComponent(e.company), {mode:'cors'});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    statusEl.className = 'live-status ok';
+    statusEl.textContent = 'Fetched ' + (Array.isArray(data)?data.length:0) + ' corporate action records — review and update the entry manually if relevant.';
+  }catch(err){
+    statusEl.className = 'live-status err';
+    statusEl.textContent = 'Blocked, as expected: ' + err.message + ' — NSE requires an authenticated same-origin session for this data. Check the exchange circular or your broker app and update this entry manually.';
+  }
+}
+
+/* ---------- Ticker ---------- */
+function renderTicker(){
+  const items = [];
+  ofsEntries.forEach(e=>{
+    const c = calcOfsCutoff(e);
+    const dir = c.headroomPct>=0 ? 'up' : 'down';
+    items.push(`<span class="tick">OFS <b>${escapeHtml(e.company)}</b> · floor ₹${fmt(e.floor)} · est. cutoff ₹${fmt(c.rawCutoff)} <span class="${dir}">${c.headroomPct>=0?'▲':'▼'} ${Math.abs(c.headroomPct).toFixed(1)}%</span></span><span class="dot">•</span>`);
+  });
+  bbEntries.forEach(e=>{
+    const premiumPct = e.cmp ? ((e.price - e.cmp)/e.cmp*100) : 0;
+    const dir = premiumPct>=0 ? 'up' : 'down';
+    items.push(`<span class="tick">BUYBACK <b>${escapeHtml(e.company)}</b> · ₹${fmt(e.price)} <span class="${dir}">${premiumPct>=0?'▲':'▼'} ${Math.abs(premiumPct).toFixed(1)}%</span></span><span class="dot">•</span>`);
+  });
+  const track = document.getElementById('tickerTrack');
+  if(items.length===0){
+    track.innerHTML = '<span class="tick">No entries tracked yet — add an OFS or Buyback to populate this ticker.</span>';
+    return;
+  }
+  const html = items.join('');
+  track.innerHTML = html + html; // duplicate for seamless loop
+}
+
+function fmt(n){
+  if(n===null || n===undefined || isNaN(n)) return '—';
+  return Number(n).toLocaleString('en-IN', {maximumFractionDigits:2});
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+// Fallback storage for browsers without window.storage
+window.storage = window.storage || {
+  set: (k,v) => localStorage.setItem(k,v),
+  get: (k) => ({value: localStorage.getItem(k)})
+};
+
+loadAll();
+</script>
+
+<!-- Auto-load monthly data from scanner -->
+<script src="monthly_dashboard_data.js"></script>
+
+</body>
+</html>
